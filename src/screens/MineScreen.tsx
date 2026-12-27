@@ -1,12 +1,13 @@
 import { motion } from 'framer-motion';
 import { ArrowLeft, Zap, Star, Clock, Gamepad2, Pickaxe } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Toroid } from '@/components/game/Toroid';
 import { getTutorialHighlight } from '@/components/game/Tutorial';
 import { TonConnectButton, useTonConnectUI } from '@tonconnect/ui-react';
 import { ENERGY_PACKS, MULTIPLIER_PACKS, DAO_WALLET_ADDRESS, toNano } from '@/lib/payments';
 import { toast } from 'sonner';
 import { MinigamesScreen } from '@/screens/MinigamesScreen';
+import { startMineMusic, stopMineMusic, gameSounds } from '@/lib/gameSounds';
 import type { Language } from '@/hooks/useLanguage';
 
 interface MineScreenProps {
@@ -44,11 +45,18 @@ export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, m
 
   const isMultiplierActive = multiplier > 1 && multiplierExpiresAt && new Date(multiplierExpiresAt) > new Date();
 
+  // Ambient music while mining
+  useEffect(() => {
+    startMineMusic();
+    return () => stopMineMusic();
+  }, []);
+
   const handleMineTap = async () => {
     const success = await onTap();
     if (!success) return;
     setSessionTaps(value => value + 1);
     setCombo(value => (value >= 9 ? 0 : value + 1));
+    gameSounds.hit();
   };
 
   const handleBuyPack = async (packId: string, priceTon: string) => {
@@ -209,7 +217,7 @@ export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, m
         className="w-full max-w-xs mb-4"
       >
         <motion.button
-          onClick={() => setShowGames(true)}
+          onClick={() => { stopMineMusic(); setShowGames(true); }}
           whileTap={{ scale: 0.97 }}
           whileHover={{ scale: 1.02 }}
           className="w-full flex items-center gap-3 p-4 rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/15 to-primary/5 hover:border-primary/60 transition-all relative overflow-hidden"
@@ -340,7 +348,7 @@ export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, m
         >
           <div className="px-4 py-3 flex items-center gap-2 border-b border-primary/20 bg-card/80 backdrop-blur-sm">
             <button
-              onClick={() => setShowGames(false)}
+              onClick={() => { setShowGames(false); startMineMusic(); }}
               className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors bg-card/60 rounded-lg px-2.5 py-1.5 border border-muted/20"
             >
               <ArrowLeft className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, useEffect } from 'react';
+import { setSoundsMuted, startMineMusic, stopMineMusic } from '@/lib/gameSounds';
 
 export const useAudio = () => {
   const [isMuted, setIsMuted] = useState(false);
@@ -106,11 +107,29 @@ export const useAudio = () => {
   }, [isMuted, getCtx]);
 
   const toggleMute = useCallback(() => {
-    setIsMuted(prev => !prev);
+    setIsMuted(prev => {
+      const next = !prev;
+      setSoundsMuted(next);
+      if (next) stopMineMusic();
+      return next;
+    });
   }, []);
 
   const toggleAmbient = useCallback(() => {
-    setIsAmbientPlaying(prev => !prev);
+    setIsAmbientPlaying(prev => {
+      const next = !prev;
+      if (next && !isMuted) startMineMusic();
+      else stopMineMusic();
+      return next;
+    });
+  }, [isMuted]);
+
+  const playMineMusic = useCallback(() => {
+    if (!isMuted) startMineMusic();
+  }, [isMuted]);
+
+  const stopMusic = useCallback(() => {
+    stopMineMusic();
   }, []);
 
   return {
@@ -121,5 +140,7 @@ export const useAudio = () => {
     playNavigateSound,
     toggleMute,
     toggleAmbient,
+    playMineMusic,
+    stopMusic,
   };
 };
