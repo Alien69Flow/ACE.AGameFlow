@@ -151,6 +151,7 @@ const Index = () => {
   }, [fetchGameResources, isGuest]);
   const { isMuted, toggleMute, playTapSound, playClaimSound, playNavigateSound } = useAudio();
 
+  const [guestScores, setGuestScores] = useState<{ game_id: string; high_score: number; total_plays: number; last_played_at: string }[]>([]);
   const [currentScreen, setCurrentScreen] = useState<Screen>('planet');
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [showOfflineModal, setShowOfflineModal] = useState(false);
@@ -197,10 +198,36 @@ const Index = () => {
     }
   }, [playNavigateSound, tutorialStep]);
 
-  const guestSubmitScore = useCallback(async () => {
-    toast.info(t('guest.save_score'));
-    return null;
-  }, [t]);
+  const guestSubmitScore = useCallback(async (gameId: string, score: number) => {
+    // Guest mode: energy reward + local high score, stored on device
+    const reward = Math.floor(score / 10) + 5;
+    guest.addEnergy(reward);
+    try {
+      const key = 'ace-flow-guest-scores';
+      const raw = localStorage.getItem(key);
+      const scores: Record<string, { high_score: number; total_plays: number; last_played_at: string }> = raw ? JSON.parse(raw) : {};
+      const prev = scores[gameId] || { high_score: 0, total_plays: 0, last_played_at: '' };
+      const isHighScore = score > prev.high_score;
+      scores[gameId] = {
+        high_score: isHighScore ? score : prev.high_score,
+        total_plays: prev.total_plays + 1,
+        last_played_at: new Date().toISOString(),
+      };
+      localStorage.setItem(key, JSON.stringify(scores));
+      setGuestScores(Object.entries(scores).map(([gid, s]) => ({ game_id: gid, ...s })));
+      return { success: true, reward, energy: reward, isHighScore };
+    } catch {
+      return { success: true, reward, energy: reward, isHighScore: false };
+    }
+  }, [guest]);
+
+  const fetchGuestScores = useCallback(async () => {
+    try {
+      const raw = localStorage.getItem('ace-flow-guest-scores');
+      const scores: Record<string, { high_score: number; total_plays: number; last_played_at: string }> = raw ? JSON.parse(raw) : {};
+      setGuestScores(Object.entries(scores).map(([gid, s]) => ({ game_id: gid, ...s })));
+    } catch { /* corrupted — ignore */ }
+  }, []);
 
   const handleTap = useCallback(async () => {
     const success = isGuest ? await guest.tap() : await tapToroid();
@@ -405,8 +432,8 @@ const Index = () => {
             onApplyEnergyPack={applyEnergyPack}
             isGuest={isGuest}
             onSubmitScore={isGuest ? guestSubmitScore : submitMinigameScore}
-            minigameScores={minigameScores}
-            onFetchScores={fetchMinigameScores}
+            minigameScores={isGuest ? guestScores : minigameScores}
+            onFetchScores={isGuest ? fetchGuestScores : fetchMinigameScores}
             gamesHubData={isGuest ? null : gamesHubData}
             onFetchGamesHub={fetchGamesHub}
             t={t}
