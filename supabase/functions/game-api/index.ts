@@ -2803,6 +2803,97 @@ Deno.serve(async (req) => {
         );
       }
 
+      case 'shop-purchase': {
+        const body = await req.json();
+        const { itemId, itemKind, cost } = body;
+
+        const validKinds = ['upgrade', 'tool', 'cosmetic'];
+        if (!itemId || typeof itemId !== 'string' || itemId.length > 64 || !validKinds.includes(itemKind)) {
+          return new Response(
+            JSON.stringify({ error: 'Invalid item' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const costNum = Number(cost);
+        if (!Number.isInteger(costNum) || costNum <= 0) {
+          return new Response(
+            JSON.stringify({ error: 'Invalid cost' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('id, energy, stamina, max_stamina')
+          .eq('telegram_id', telegramUserId)
+          .single();
+
+        if (!profile) {
+          return new Response(
+            JSON.stringify({ error: 'Profile not found' }),
+            { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        if (profile.energy < costNum) {
+          return new Response(
+            JSON.stringify({ error: 'Not enough energy', required: costNum, current: profile.energy }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { data: charged } = await supabase
+          .from('profiles')
+          .update({ energy: profile.energy - costNum })
+          .eq('id', profile.id)
+          .eq('energy', profile.energy)
+          .select('energy')
+          .maybeSingle();
+
+        if (!charged) {
+          return new Response(
+            JSON.stringify({ error: 'Energy changed, please try again' }),
+            { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const { error: insertError } = await supabase
+          .from('shop_purchases')
+          .insert({
+            profile_id: profile.id,
+            item_id: itemId,
+            item_kind: itemKind,
+            cost: costNum,
+          });
+
+        if (insertError) {
+          await supabase
+            .from('profiles')
+            .update({ energy: charged.energy + costNum })
+            .eq('id', profile.id);
+          return new Response(
+            JSON.stringify({ error: 'Could not save purchase' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // Apply item effect server-side: stamina refill restores to max
+        let stamina = undefined;
+        if (itemId === 'stamina_refill') {
+          stamina = profile.max_stamina;
+          await supabase
+            .from('profiles')
+            .update({ stamina: profile.max_stamina, last_stamina_update: new Date().toISOString() })
+            .eq('id', profile.id);
+        }
+
+        return new Response(
+          JSON.stringify({ success: true, energy: charged.energy, itemId, itemKind, stamina }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
       default:
         return new Response(
           JSON.stringify({ error: 'Not found' }),

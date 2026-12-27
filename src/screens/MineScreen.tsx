@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, Zap, Star, Clock, Gamepad2, Pickaxe } from 'lucide-react';
+import { ArrowLeft, Zap, Star, Clock, Gamepad2, Pickaxe, ShoppingBag } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Toroid } from '@/components/game/Toroid';
 import { getTutorialHighlight } from '@/components/game/Tutorial';
@@ -8,6 +8,7 @@ import { ENERGY_PACKS, MULTIPLIER_PACKS, DAO_WALLET_ADDRESS, toNano } from '@/li
 import { toast } from 'sonner';
 import { MinigamesScreen } from '@/screens/MinigamesScreen';
 import { startMineMusic, stopMineMusic, gameSounds } from '@/lib/gameSounds';
+import ShopModal, { type ShopItem } from '@/components/game/ShopModal';
 import type { Language } from '@/hooks/useLanguage';
 
 interface MineScreenProps {
@@ -31,17 +32,20 @@ interface MineScreenProps {
     }[];
   } | null;
   onFetchGamesHub?: () => Promise<void>;
+  shopEnergy?: number;
+  onShopPurchase?: (item: ShopItem) => Promise<boolean>;
   t: (key: string) => string;
   language: Language;
 }
 
-export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, multiplierExpiresAt, onActivateMultiplier, onApplyEnergyPack, isGuest = false, onSubmitScore, minigameScores, onFetchScores, gamesHubData, onFetchGamesHub, t, language }: MineScreenProps) => {
+export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, multiplierExpiresAt, onActivateMultiplier, onApplyEnergyPack, isGuest = false, onSubmitScore, minigameScores, onFetchScores, gamesHubData, onFetchGamesHub, shopEnergy, onShopPurchase, t, language }: MineScreenProps) => {
   const highlight = tutorialStep !== null ? getTutorialHighlight(tutorialStep) : null;
   const [tonConnectUI] = useTonConnectUI();
   const [processingPackId, setProcessingPackId] = useState<string | null>(null);
   const [sessionTaps, setSessionTaps] = useState(0);
   const [combo, setCombo] = useState(0);
   const [showGames, setShowGames] = useState(false);
+  const [showShop, setShowShop] = useState(false);
 
   const isMultiplierActive = multiplier > 1 && multiplierExpiresAt && new Date(multiplierExpiresAt) > new Date();
 
@@ -134,8 +138,18 @@ export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, m
           <span className="font-display text-[11px]">{t('mine.back')}</span>
         </motion.button>
 
-        <div className="bg-card/60 backdrop-blur-sm rounded-lg px-2 py-1 border border-muted/20">
-          <TonConnectButton />
+        <div className="flex items-center gap-2">
+          <motion.button
+            onClick={() => setShowShop(true)}
+            whileTap={{ scale: 0.95 }}
+            className="flex items-center gap-1.5 text-amber-400 hover:text-amber-300 transition-colors bg-card/60 backdrop-blur-sm rounded-lg px-2.5 py-1.5 border border-amber-400/30"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span className="font-display text-[11px]">SHOP</span>
+          </motion.button>
+          <div className="bg-card/60 backdrop-blur-sm rounded-lg px-2 py-1 border border-muted/20">
+            <TonConnectButton />
+          </div>
         </div>
       </div>
 
@@ -325,6 +339,16 @@ export const MineScreen = ({ onTap, onBack, stamina, tutorialStep, multiplier, m
           </>
         )}
       </motion.div>
+
+      <ShopModal
+        open={showShop}
+        onClose={() => setShowShop(false)}
+        energy={shopEnergy ?? 0}
+        onPurchase={async item => {
+          if (!onShopPurchase) return false;
+          return onShopPurchase(item);
+        }}
+      />
 
       <div className="absolute inset-0 pointer-events-none -z-10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_hsl(108_100%_54%_/_0.05)_0%,_transparent_50%)]" />

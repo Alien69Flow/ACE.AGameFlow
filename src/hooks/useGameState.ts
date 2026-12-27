@@ -810,6 +810,24 @@ export const useGameState = () => {
     }
   }, [initData, webSessionToken]);
 
+  const shopPurchase = useCallback(async (itemId: string, itemKind: 'upgrade' | 'tool' | 'cosmetic', cost: number): Promise<{ success: boolean; energy?: number; stamina?: number | null; error?: string } | null> => {
+    if (!initData && !webSessionToken) return null;
+    try {
+      const data = await callGameApi('shop-purchase', initData || '', { itemId, itemKind, cost }, webSessionToken);
+      if (data.success) {
+        setGameState(prev => ({
+          ...prev,
+          energy: data.energy,
+          stamina: data.stamina ?? prev.stamina,
+        }));
+        return { success: true, energy: data.energy, stamina: data.stamina ?? null };
+      }
+      return { success: false, error: data.error };
+    } catch (e) {
+      return { success: false, error: e instanceof Error ? e.message : 'Failed' };
+    }
+  }, [initData, webSessionToken]);
+
   interface GamesHubData {
     games: {
       id: string; category: string; label: string; description: string; icon: string;
@@ -914,6 +932,7 @@ export const useGameState = () => {
     gameResources,
     fetchGameResources,
     buyGameBuilding,
+    shopPurchase,
     gamesHubData,
     fetchGamesHub,
     collectProduction,

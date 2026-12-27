@@ -62,5 +62,12 @@ export const useGuestPlay = () => {
     setEnergy(energyRef.current);
   }, []);
 
-  return { stamina, energy, tap, addEnergy };
+  const spendEnergy = useCallback((amount: number): boolean => {
+    if (amount <= 0 || energyRef.current < amount) return false;
+    energyRef.current -= amount;
+    setEnergy(energyRef.current);
+    return true;
+  }, []);
+
+  return { stamina, energy, tap, addEnergy, spendEnergy };
 };
