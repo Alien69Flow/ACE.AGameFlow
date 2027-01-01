@@ -139,6 +139,7 @@ const Index = () => {
     collectProduction,
     fetchGamesHub,
     buyGameBuilding,
+    shopPurchase,
   } = useGameState();
   const [gameBuildings, setGameBuildings] = useState<import('@/hooks/useGameState').BuildingInfo[]>([]);
 
@@ -228,6 +229,17 @@ const Index = () => {
       setGuestScores(Object.entries(scores).map(([gid, s]) => ({ game_id: gid, ...s })));
     } catch { /* corrupted — ignore */ }
   }, []);
+
+  const handleGuestShopPurchase = useCallback(async (item: { id: string; cost: number }) => {
+    if (!guest.spendEnergy(item.cost)) return false;
+    return true;
+  }, [guest]);
+
+  const handleShopPurchase = useCallback(async (item: { id: string; kind: 'upgrade' | 'tool' | 'cosmetic'; cost: number }) => {
+    if (isGuest) return handleGuestShopPurchase(item);
+    const result = await shopPurchase(item.id, item.kind, item.cost);
+    return !!result?.success;
+  }, [isGuest, handleGuestShopPurchase, shopPurchase]);
 
   const handleTap = useCallback(async () => {
     const success = isGuest ? await guest.tap() : await tapToroid();
@@ -436,6 +448,8 @@ const Index = () => {
             onFetchScores={isGuest ? fetchGuestScores : fetchMinigameScores}
             gamesHubData={isGuest ? null : gamesHubData}
             onFetchGamesHub={fetchGamesHub}
+            shopEnergy={isGuest ? guest.energy : gameState.energy}
+            onShopPurchase={handleShopPurchase}
             t={t}
             language={language}
           />

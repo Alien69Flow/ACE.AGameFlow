@@ -2,3 +2,6 @@ project_id = "ljasfllzyeoxvfozzple"
 
 [functions.game-api]
 verify_jwt = false
+
+[functions.get-config]
+verify_jwt = false

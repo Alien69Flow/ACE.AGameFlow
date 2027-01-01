@@ -3,7 +3,11 @@
   "functions": {
     "game-api": {
       "hasChanged": false,
-      "hash": "31f6720b74d7786d80fabd65b1db67ab4aa764c9d4ce576c5d6a3bf08e8919b9"
+      "hash": "ec67e5ed6f5b7d8611e75c7fc314333069f2ba2dcb9ef6a353de583d3fccd7b8"
+    },
+    "get-config": {
+      "hasChanged": false,
+      "hash": "1393085b4a21df178d5df1d7ac822f2e160ba54604128c94c74dc48acebb4cf340a12531c02e5135e2bb99bcc93634091ff83358982669f24a6a1ddfa574a606"
     }
   }
 }
