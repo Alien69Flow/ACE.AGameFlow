@@ -8,6 +8,10 @@
     "get-config": {
       "hasChanged": false,
       "hash": "1393085b4a21df178d5df1d7ac822f2e160ba54604128c94c74dc48acebb4cf340a12531c02e5135e2bb99bcc93634091ff83358982669f24a6a1ddfa574a606"
+    },
+    "ping": {
+      "hasChanged": false,
+      "hash": "108574e84a099200d2278f8d34a367711218edfe5355460cccfd6ff1e7b7e352"
     }
   }
 }

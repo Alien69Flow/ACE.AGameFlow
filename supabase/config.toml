@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.get-config]
 verify_jwt = false
+
+[functions.ping]
+verify_jwt = false

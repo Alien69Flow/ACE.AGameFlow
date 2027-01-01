@@ -2,39 +2,41 @@
 
 ## Product intent & audience
 
-- Juego de gestión/estrategia con edificios, minijuegos y economía de recursos, ambientado en un planeta.
-- Plataforma web con backend y frontend 3D (Three.js + React).
-- Jugador gestiona edificios en un planeta y juega minijuegos que otorgan boosts.
+- Juego de gestión/estrategia con edificios sobre un planeta, minijuegos y economía de recursos.
+- Accesible vía web y mini-app de Telegram; requiere registro/login (con modo invitado local).
+- Dominio desplegado: `ace.alienflow.space` (debe estar en la lista de orígenes permitidos del servidor).
 
 ## Brand personality & voice
 
-- Comunicación directa y honesta con el usuario (ej.: reconocer qué falta implementar).
+- Comunicación directa y honesta: reportar estado real, qué falta y qué está bloqueado.
 - Tono conversacional en español.
+- El usuario es sensible al consumo de créditos y frustrado con fallos persistentes (login web, Telegram, registro); priorizar soluciones verificables y avisos claros de bloqueos de plataforma.
 
 ## Visual design & UX direction
 
-- Frontend 3D: modelos 3D de edificios sobre un planeta.
-- UI de edificios: paneles para construir/mejorar en slots numerados (2–12).
-- Pantalla de minijuegos ("Games Hub") con selección de juegos y boosts por edificio.
-- Riesgo conocido: pantalla en negro o crash si se pasan props `undefined` desde `useGameState` a componentes hijos.
+- Frontend 3D (Three.js + React): modelos 3D de edificios sobre un planeta; UI en paneles con slots numerados (2–12).
+- Mina: minijuego de taps con stamina/turbo, música ambiental y botón de silencio; botón SHOP integrado.
+- Games Hub: selección de minijuegos y boosts por edificio; todos los minijuegos con efectos de sonido.
+- Riesgo conocido: pantalla negra/crash si se pasan props `undefined` desde `useGameState` a componentes hijos.
 
 ## Decisions, constraints & rationale
 
-- **Arquitectura:** Backend con `buildings.ts` y migraciones SQL; estado frontend centralizado en hook `useGameState`.
-- **Edificios definidos (backend):** 11 edificios en slots 2–12. Los 6 nuevos incluyen: mina, refinería, defensa, hangar, orbital.
-- **Minijuegos definidos (backend):** 6 totales — 4 iniciales + Tower Defense + Tech Puzzle.
-- **Sistema de recursos:** 3 tipos — minerales, datos, influencia.
-- **Estado de implementación:**
-  - Edificios 2–6: backend ✅ frontend ✅ (modelos 3D + UI).
-  - Edificios 7–12: backend ✅ frontend ❌ (sin modelos 3D ni UI).
-  - 4 minijuegos iniciales: backend ✅ frontend ✅.
-  - Tower Defense y Tech Puzzle: backend ✅ frontend ❌.
-  - Economía de recursos: backend ✅ (DB) frontend ❌ (no conectada).
-  - Games Hub con boosts: backend ✅ frontend ❌.
-- **Bug crítico:** `Index.tsx` pasa props `gameResources`, `fetchGameResources`, `buyGameBuilding` a la pantalla de minijuegos, pero esas funciones **no existen** en `useGameState` — llegan como `undefined`, causando pantalla negra o crashes.
+- **Arquitectura:** Backend con `buildings.ts` y migraciones SQL; estado frontend centralizado en `useGameState`.
+- **Contenido:** 11 edificios (slots 2–12); 8 minijuegos (4 iniciales + Tower Defense, Tech Puzzle, Neon Racer, Power Grid); 3 recursos (minerales, datos, influencia).
+- **Estado de implementación (build OK):**
+  - Neon Racer y Power Grid: ✅ implementados.
+  - Sonido en 8 minijuegos + música en mina: ✅.
+  - Tienda de energía: ✅ (6 ítems: recarga stamina, turbo, regeneración, pico, escudo, skin); cobro en servidor para cuentas, local para invitados.
+  - Login web: reimplementado — el servidor hace registro/login directamente (sin depender de claves del navegador).
+  - Edificios 7–12, Tower Defense, Tech Puzzle, conexión frontend de economía y Games Hub con boosts: backend ✅, frontend ❌.
+- **CORS:** se corrigió la omisión del dominio `ace.alienflow.space` en orígenes permitidos.
+- **Bloqueo de plataforma:** el despliegue reporta éxito pero los cambios no se propagan (endpoint de prueba devolvía "no encontrada"); el login web y la tienda no quedan vivos hasta que el deploy se active. Es un problema de la plataforma, no del código.
+- Las funciones de minijuegos referenciadas por `Index.tsx` (`gameResources`, `fetchGameResources`, `buyGameBuilding`) pueden no existir en `useGameState` — verificar antes de tocar esa pantalla.
 
 ## Open questions & assumptions
 
-- Pendiente de decisión del usuario: qué bloque implementar primero (edificios nuevos, minijuegos faltantes, o conexión de recursos), o si quiere los tres a la vez.
-- Se asume que el backend y las migraciones están correctos y no requieren cambios; el trabajo pendiente es solo frontend.
-- No está confirmado si `useGameState` necesita nuevas funciones (`fetchGameResources`, `buyGameBuilding`, `gameResources`) o si `Index.tsx` debe usar las funciones existentes con otro nombre.
+- El usuario reporta que siguen fallando el modo Telegram y las funciones con registro — re-verificar tras confirmar que el despliegue se propagó.
+- El usuario menciona capturas y referencias externas (mejoras a la mina, otros juegos) que no llegaron al contexto; pedir re-adjuntarlas antes de implementar esas mejoras.
+- Se asume backend/migraciones correctos; el trabajo pendiente principal es frontend y despliegue.
+- Pendiente priorizar: edificios nuevos, minijuegos faltantes, conexión de recursos, o los tres.
+- Presupuesto restante del usuario: ~109k créditos; evitar trabajo redundante y costes innecesarios.
