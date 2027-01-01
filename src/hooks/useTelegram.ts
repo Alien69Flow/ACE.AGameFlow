@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { supabase, isSupabaseConfigured } from '@/integrations/supabase/client';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { loadWebSession, webRefreshSession, clearWebSession, type WebSession } from '@/integrations/supabase/client';
 
 export const useTelegram = () => {
   const [isReady, setIsReady] = useState(false);
@@ -8,6 +8,7 @@ export const useTelegram = () => {
   const [username, setUsername] = useState<string | null>(null);
   const [isTelegram, setIsTelegram] = useState(false);
   const [webSessionToken, setWebSessionToken] = useState<string | null>(null);
+  const webRefreshRef = useRef<WebSession | null>(null);
 
   useEffect(() => {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -29,42 +30,26 @@ export const useTelegram = () => {
     } else {
       setIsTelegram(false);
       setInitData(null);
-      setUserId(null);
-      setUsername(null);
 
-      if (!isSupabaseConfigured) {
+      // Web session restored from local storage, refreshed via server
+      const session = loadWebSession();
+      webRefreshRef.current = session;
+      if (session) {
+        webRefreshSession(session.refreshToken)
+          .then(fresh => {
+            webRefreshRef.current = fresh;
+            setWebSessionToken(fresh.accessToken);
+            setUserId(fresh.email ?? 'player');
+            setUsername(fresh.email?.split('@')[0] ?? 'player');
+          })
+          .catch(() => {
+            clearWebSession();
+            webRefreshRef.current = null;
+          })
+          .finally(() => setIsReady(true));
+      } else {
         setIsReady(true);
-        return;
       }
-
-      supabase.auth.getSession().then(({ data }) => {
-        if (data.session?.access_token) {
-          setWebSessionToken(data.session.access_token);
-          const email = data.session.user?.email;
-          if (email) {
-            setUserId(data.session.user!.id);
-            setUsername(email.split('@')[0]);
-          }
-        }
-        setIsReady(true);
-      }).catch(() => {
-        setIsReady(true);
-      });
-
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.access_token) {
-          setWebSessionToken(session.access_token);
-          const email = session.user?.email;
-          if (email) {
-            setUserId(session.user!.id);
-            setUsername(email.split('@')[0]);
-          }
-        } else {
-          setWebSessionToken(null);
-          setUserId(null);
-          setUsername(null);
-        }
-      });
 
       // Safety timeout: force ready after 5s no matter what
       timeoutId = setTimeout(() => {
@@ -73,7 +58,6 @@ export const useTelegram = () => {
 
       return () => {
         if (timeoutId) clearTimeout(timeoutId);
-        listener.subscription.unsubscribe();
       };
     }
   }, []);
@@ -94,8 +78,9 @@ export const useTelegram = () => {
     }
   }, []);
 
-  const signOutWeb = useCallback(async () => {
-    await supabase.auth.signOut();
+  const signOutWeb = useCallback(() => {
+    clearWebSession();
+    webRefreshRef.current = null;
     setWebSessionToken(null);
     setUserId(null);
     setUsername(null);

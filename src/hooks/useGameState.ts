@@ -2,8 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTelegram } from './useTelegram';
 import { toast } from 'sonner';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+// The Supabase project URL is public (it appears in every request); the anon
+// key is intentionally NOT hardcoded here — see bootstrap below.
+const SUPABASE_PROJECT_URL = 'https://ljasfllzyeoxvfozzple.supabase.co';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || SUPABASE_PROJECT_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
 interface GameState {
   energy: number;

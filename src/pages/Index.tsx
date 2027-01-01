@@ -293,16 +293,16 @@ const Index = () => {
   // Web login screen
   if (!isTelegram && !webSessionToken && showWebLogin) {
     const handleLogin = async (email: string, password: string, isSignUp: boolean) => {
-      const { supabase } = await import('@/integrations/supabase/client');
+      const client = await import('@/integrations/supabase/client');
       if (isSignUp) {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
+        await client.webSignUp(email, password);
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        await client.webSignIn(email, password);
       }
       setGuestMode(false);
       setShowWebLogin(false);
+      // Reload so useTelegram picks up the restored session cleanly
+      window.location.reload();
     };
     return <WebLoginScreen onLogin={handleLogin} onBack={() => setShowWebLogin(false)} />;
   }

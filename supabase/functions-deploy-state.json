@@ -3,7 +3,7 @@
   "functions": {
     "game-api": {
       "hasChanged": false,
-      "hash": "ec67e5ed6f5b7d8611e75c7fc314333069f2ba2dcb9ef6a353de583d3fccd7b8"
+      "hash": "53d18c0cdd8eca3dd63073b7f8b96518dae005b3f5056fe7d7fa410c76d659eb"
     },
     "get-config": {
       "hasChanged": false,

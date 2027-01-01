@@ -28,9 +28,12 @@ import {
 } from "./buildings.ts";
 
 const ALLOWED_ORIGINS = [
+  'https://ace.alienflow.space',
   'https://ljasfllzyeoxvfozzple.supabase.co',
   'https://telegram.org',
   'https://web.telegram.org',
+  'http://localhost:5173',
+  'http://localhost:8080',
 ];
 
 function getCorsHeaders(origin: string | null) {
@@ -278,6 +281,62 @@ async function getCentralEnergyLevel(supabase: ReturnType<typeof createClient>, 
   return data?.level ?? 0;
 }
 
+// Web email/password auth handled server-side so the browser client needs no keys
+async function handleWebAuthRequest(req: Request, corsHeaders: Record<string, string>): Promise<Response> {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? serviceKey;
+
+  const jsonResp = (status: number, body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+  try {
+    const action = new URL(req.url).pathname.split('/').pop();
+    const { email, password, refreshToken } = await req.json().catch(() => ({}));
+
+    // Token refresh
+    if (action === 'web-refresh') {
+      if (typeof refreshToken !== 'string' || !refreshToken) return jsonResp(400, { error: 'Missing refresh token' });
+      const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      const data = await res.json();
+      if (!res.ok) return jsonResp(401, { error: 'Session expired' });
+      return jsonResp(200, { success: true, accessToken: data.access_token, refreshToken: data.refresh_token, email: data.user?.email });
+    }
+
+    if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return jsonResp(400, { error: 'Invalid email' });
+    }
+    if (typeof password !== 'string' || password.length < 6 || password.length > 72) {
+      return jsonResp(400, { error: 'Password must be 6-72 characters' });
+    }
+
+    if (action === 'web-signup') {
+      const admin = createClient(supabaseUrl, serviceKey);
+      const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error && !error.message?.toLowerCase().includes('already')) {
+        return jsonResp(400, { error: error.message || 'Could not create account' });
+      }
+    }
+
+    const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return jsonResp(action === 'web-signup' ? 400 : 401, { error: res.status === 400 ? 'Invalid email or password' : (data.error_description || data.error || 'Authentication failed') });
+    }
+    return jsonResp(200, { success: true, accessToken: data.access_token, refreshToken: data.refresh_token, email: data.user?.email });
+  } catch {
+    return jsonResp(500, { error: 'Authentication error' });
+  }
+}
+
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
 
@@ -286,6 +345,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Web email/password auth (signup + login + refresh) — no Telegram/Bearer needed
+    const preAuthPath = new URL(req.url).pathname.split('/').pop();
+    if ((preAuthPath === 'web-signup' || preAuthPath === 'web-login' || preAuthPath === 'web-refresh') && req.method === 'POST') {
+      return handleWebAuthRequest(req, corsHeaders);
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN');
@@ -2909,3 +2974,5 @@ Deno.serve(async (req) => {
   }
 });
 // v2 - web auth + minigames
+
+// deploy bump 3
